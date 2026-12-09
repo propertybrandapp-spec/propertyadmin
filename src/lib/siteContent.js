@@ -430,6 +430,10 @@ function normalizeSiteSettings(row) {
     linkedin: row.linkedin_url || "",
     youtube: row.youtube_url || "",
     legalDisclaimer: row.legal_disclaimer || "",
+    rentalAgreementPdfUrl: row.rental_agreement_pdf_url || "",
+    rentalAgreementTitle: row.rental_agreement_title || "Standard Residential Rent Agreement",
+    rentalAgreementNotes: row.rental_agreement_notes || "",
+    rentalAgreementUpdatedAt: row.rental_agreement_updated_at || null,
   };
 }
 
@@ -455,6 +459,36 @@ export async function updateSiteSettings(id, settings) {
     updated_at: new Date().toISOString(),
   };
 
+  if ("rentalAgreementPdfUrl" in settings) {
+    payload.rental_agreement_pdf_url = settings.rentalAgreementPdfUrl || null;
+  }
+  if ("rentalAgreementTitle" in settings) {
+    payload.rental_agreement_title = settings.rentalAgreementTitle || null;
+  }
+  if ("rentalAgreementNotes" in settings) {
+    payload.rental_agreement_notes = settings.rentalAgreementNotes || null;
+  }
+  if ("rentalAgreementUpdatedAt" in settings) {
+    payload.rental_agreement_updated_at = settings.rentalAgreementUpdatedAt || new Date().toISOString();
+  }
+
+  const query = id
+    ? supabase.from("site_settings").update(payload).eq("id", id).select().single()
+    : supabase.from("site_settings").insert(payload).select().single();
+
+  const { data, error } = await safeQuery(query);
+  if (error) return { data: null, error };
+  return { data: normalizeSiteSettings(data), error: null };
+}
+
+export async function updateRentalAgreementSettings(id, { pdfUrl, title, notes }) {
+  const payload = {
+    rental_agreement_pdf_url: pdfUrl || null,
+    rental_agreement_title: title || "Standard Residential Rent Agreement",
+    rental_agreement_notes: notes || null,
+    rental_agreement_updated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
   const query = id
     ? supabase.from("site_settings").update(payload).eq("id", id).select().single()
     : supabase.from("site_settings").insert(payload).select().single();

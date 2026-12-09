@@ -70,6 +70,8 @@ function toProject(row) {
     openSpacePercent: row.open_space_percent != null ? Number(row.open_space_percent) : null,
     constructionStage: row.construction_stage || null,
     constructionStageVerifiedAt: row.construction_stage_verified_at || null,
+    communityType: row.community_type || null,
+    residentProfile: row.resident_profile || null,
     expectedPossessionDate: row.expected_possession_date || null,
     handoverTimeline: row.handover_timeline || "",
     reraNumber: row.rera_number || "",
@@ -102,6 +104,8 @@ function fromProject(p) {
     homes_per_floor: numOrNull(p.homesPerFloor),
     open_space_percent: numOrNull(p.openSpacePercent),
     construction_stage: p.constructionStage || null,
+    community_type: p.communityType || null,
+    resident_profile: p.residentProfile || null,
     expected_possession_date: p.expectedPossessionDate || null,
     handover_timeline: p.handoverTimeline || null,
     rera_number: p.reraNumber || null,
@@ -129,13 +133,49 @@ export async function fetchProjects() {
 }
 
 export async function createProject(project) {
-  const { data, error } = await safeQuery(supabase.from("projects").insert(fromProject(project)).select().single());
+  const payload = fromProject(project);
+  let { data, error } = await safeQuery(supabase.from("projects").insert(payload).select().single());
+  if (error) {
+    const msg = `${error?.message || ""} ${error?.details || ""}`.toLowerCase();
+    const retry = { ...payload };
+    let changed = false;
+    if (msg.includes("community_type") || msg.includes("resident_profile")) {
+      delete retry.community_type;
+      delete retry.resident_profile;
+      changed = true;
+    }
+    if (msg.includes("construction_stage")) {
+      delete retry.construction_stage;
+      changed = true;
+    }
+    if (changed) {
+      ({ data, error } = await safeQuery(supabase.from("projects").insert(retry).select().single()));
+    }
+  }
   if (error) return { data: null, error };
   return { data: toProject(data), error: null };
 }
 
 export async function updateProject(id, project) {
-  const { data, error } = await safeQuery(supabase.from("projects").update(fromProject(project)).eq("id", id).select().single());
+  const payload = fromProject(project);
+  let { data, error } = await safeQuery(supabase.from("projects").update(payload).eq("id", id).select().single());
+  if (error) {
+    const msg = `${error?.message || ""} ${error?.details || ""}`.toLowerCase();
+    const retry = { ...payload };
+    let changed = false;
+    if (msg.includes("community_type") || msg.includes("resident_profile")) {
+      delete retry.community_type;
+      delete retry.resident_profile;
+      changed = true;
+    }
+    if (msg.includes("construction_stage")) {
+      delete retry.construction_stage;
+      changed = true;
+    }
+    if (changed) {
+      ({ data, error } = await safeQuery(supabase.from("projects").update(retry).eq("id", id).select().single()));
+    }
+  }
   if (error) return { data: null, error };
   return { data: toProject(data), error: null };
 }

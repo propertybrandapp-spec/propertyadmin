@@ -13,6 +13,7 @@ import AdminProfile from "./AdminProfile";
 import AdminSettings from "./AdminSettings";
 import AdminHelpSupport from "./AdminHelpSupport";
 import AdminSiteContent from "./AdminSiteContent";
+import AdminRentalAgreement from "./AdminRentalAgreement";
 
 // ── Main Export ───────────────────────────────────────────────────────────────
 // This is the single entry point for the entire /admin area. It:
@@ -124,6 +125,8 @@ export default function AdminApp() {
       return <AdminUsers {...pageProps} />;
     case "site-content":
       return <AdminSiteContent {...pageProps} />;
+    case "rental-agreement":
+      return <AdminRentalAgreement {...pageProps} />;
     case "profile":
       return <AdminProfile {...pageProps} onProfileUpdated={handleProfileUpdated} />;
     case "settings":

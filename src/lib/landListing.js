@@ -52,6 +52,11 @@ export const LAND_USE_OPTIONS = ["Residential", "Commercial", "Industrial", "Agr
 export const PLOT_APPROVAL_OPTIONS = ["Development Authority Approved", "RERA Approved Layout", "Panchayat / Gram Approved", "Municipal Approved", "Conversion (Land Use) Done", "Not Yet Approved"];
 export const PLOT_ROAD_OPTIONS = ["Tar / Pucca Road", "Cement Road", "Kaccha Road", "Under Development"];
 export const LAND_PHOTO_LABELS = ["Plot View", "Road / Approach", "Boundary", "Surroundings", "Layout Map", "Other"];
+export const PLOT_ORIENTATION_OPTIONS = ["North", "South", "East", "West", "North-East", "North-West", "South-East", "South-West"];
+export const PLOT_OPEN_SIDES_OPTIONS = ["1", "2", "3", "4"];
+export const SOIL_TYPE_OPTIONS = ["Alluvial", "Red Soil", "Black Cotton", "Sandy", "Loamy", "Laterite", "Rocky / Hard Strata", "Clay"];
+export const WATER_CONNECTION_OPTIONS = ["Available (Municipal)", "Borewell Available", "Both Municipal & Borewell", "Pipeline Nearby / Provision", "Not Available"];
+export const ELECTRICITY_CONNECTION_OPTIONS = ["Available (3-Phase)", "Available (Single-Phase)", "Pole / Transformer Nearby", "Not Available"];
 
 export const DEFAULT_LAND_USE_OPTIONS = LAND_USE_OPTIONS;
 
@@ -101,11 +106,18 @@ export function landValidationMessage(form) {
 // doesn't have the dedicated plot columns yet, and for listing descriptions.
 export function plotDetailsSummary(p) {
   const parts = [];
-  if (p.plotLength && p.plotWidth) parts.push(`Dimensions: ${p.plotLength} ft × ${p.plotWidth} ft`);
+  if (p.plotDimensions) parts.push(`Dimensions: ${p.plotDimensions}`);
+  else if (p.plotLength && p.plotWidth) parts.push(`Dimensions: ${p.plotLength} ft × ${p.plotWidth} ft`);
+  if (p.plotFrontage) parts.push(`Frontage: ${p.plotFrontage} ft`);
   if (p.roadWidth) parts.push(`Road width: ${p.roadWidth} ft`);
+  if (p.plotOpenSides) parts.push(`Open sides: ${p.plotOpenSides}`);
   if (p.cornerPlot) parts.push("Corner plot");
   if (p.boundaryWall) parts.push("Boundary wall built");
   if (p.landUse) parts.push(`Land use: ${p.landUse}`);
+  if (p.plotOrientation) parts.push(`Orientation: ${p.plotOrientation}`);
+  if (p.soilType) parts.push(`Soil: ${p.soilType}`);
+  if (p.waterConnection) parts.push(`Water: ${p.waterConnection}`);
+  if (p.electricityConnection) parts.push(`Electricity: ${p.electricityConnection}`);
   if (p.plotApproval) parts.push(`Approval: ${p.plotApproval}`);
   if (p.openForJda) parts.push(p.jdaTerms ? `Open for JDA (${p.jdaTerms})` : "Open for JDA");
   if (p.titleVerified) parts.push("Title Verified");

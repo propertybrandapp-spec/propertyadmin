@@ -11,7 +11,7 @@ import LocationPicker, { reverseGeocode } from "./LocationPicker";
 import { parseGoogleMapsLocation } from "../../lib/googleMaps";
 import { withExtraTypes, transactionFor } from "../../lib/propertyTypes";
 import { getFormProfile, AREA_LABELS } from "../../lib/listingProfile";
-import { isLandType, PLOT_AREA_UNITS, LAND_USE_OPTIONS as DEFAULT_LAND_USE_OPTIONS, PLOT_APPROVAL_OPTIONS, LAND_PHOTO_LABELS, resolvePlotArea, landValidationMessage, formatPlotArea } from "../../lib/landListing";
+import { isLandType, PLOT_AREA_UNITS, LAND_USE_OPTIONS as DEFAULT_LAND_USE_OPTIONS, PLOT_APPROVAL_OPTIONS, LAND_PHOTO_LABELS, PLOT_ORIENTATION_OPTIONS, PLOT_OPEN_SIDES_OPTIONS, SOIL_TYPE_OPTIONS, WATER_CONNECTION_OPTIONS, ELECTRICITY_CONNECTION_OPTIONS, resolvePlotArea, landValidationMessage, formatPlotArea } from "../../lib/landListing";
 import { parsePriceInput } from "../../lib/priceUtils";
 import { fetchAdminInvestmentOpportunities } from "../../lib/siteContent";
 
@@ -43,7 +43,9 @@ const BANK_PRESETS = ["SBI", "HDFC", "ICICI", "Axis Bank", "Bank of Baroda", "Pu
 const ADDRESS_VISIBILITY_OPTIONS = ["Exact Address", "Approximate Location", "Locality Only"];
 const NEIGHBOURHOOD_PROFILE_OPTIONS = ["Residential", "Commercial", "Mixed-Use", "Emerging Growth Corridor"];
 // ── New in Section 2D: Project & Developer Information ──
-const CONSTRUCTION_STAGE_OPTIONS = ["Pre-Launch", "Foundation", "Under Construction", "Structure Complete", "Finishing Stage", "Ready to Move", "Completed"];
+const CONSTRUCTION_STAGE_OPTIONS = ["Excavation", "Foundation", "Structure", "Brickwork", "Finishing", "Ready to move"];
+const COMMUNITY_TYPE_OPTIONS = ["Premium", "Mid-segment", "Affordable", "Luxury"];
+const RESIDENT_PROFILE_OPTIONS = ["Families", "Professionals", "Senior citizens", "Mixed community"];
 const DOCUMENT_TYPE_OPTIONS = ["Brochure", "Floor Plan", "Master Plan", "Tower Location Map", "Specification Sheet", "Other"];
 const APPROVAL_STATUS_OPTIONS = ["Approved", "Pending", "In Progress", "Not Required"];
 const INDIAN_STATES = ["Andhra Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi NCR", "Goa", "Gujarat", "Haryana", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Other"];
@@ -148,10 +150,17 @@ const EMPTY_FORM = {
   plotAreaUnit: "sqft",
   plotLength: "",
   plotWidth: "",
+  plotDimensions: "",
+  plotFrontage: "",
   roadWidth: "",
+  plotOpenSides: "",
   cornerPlot: false,
   boundaryWall: false,
   landUse: "",
+  plotOrientation: "",
+  soilType: "",
+  waterConnection: "",
+  electricityConnection: "",
   plotApproval: "",
   openForJda: false,
   jdaTerms: "",
@@ -225,8 +234,11 @@ const EMPTY_FORM = {
   // projectName already declared above (Section 2A) — reused as this
   // project profile's name too, whether linked or freshly created.
   projectDescription: "",
+  constructionStage: "",
   constructionPercent: "",
   constructionUpdates: "",
+  communityType: "",
+  residentProfile: "",
   videoReviews: [],
   projectLandAreaAcres: "",
   projectTotalTowers: "",
@@ -467,10 +479,17 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
       plotAreaUnit: "sqft",
       plotLength: nullToEmpty(editingListing.plotLength),
       plotWidth: nullToEmpty(editingListing.plotWidth),
+      plotDimensions: nullToEmpty(editingListing.plotDimensions),
+      plotFrontage: nullToEmpty(editingListing.plotFrontage),
       roadWidth: nullToEmpty(editingListing.roadWidth),
+      plotOpenSides: nullToEmpty(editingListing.plotOpenSides),
       cornerPlot: !!editingListing.cornerPlot,
       boundaryWall: !!editingListing.boundaryWall,
       landUse: nullToEmpty(editingListing.landUse),
+      plotOrientation: nullToEmpty(editingListing.plotOrientation),
+      soilType: nullToEmpty(editingListing.soilType),
+      waterConnection: nullToEmpty(editingListing.waterConnection),
+      electricityConnection: nullToEmpty(editingListing.electricityConnection),
       plotApproval: nullToEmpty(editingListing.plotApproval),
       openForJda: !!editingListing.openForJda,
       jdaTerms: nullToEmpty(editingListing.jdaTerms),
@@ -531,8 +550,11 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
       projectMode: editingListing.projectId ? "existing" : "none",
       projectId: editingListing.projectId || null,
       projectDescription: nullToEmpty(editingListing.projectDescription || editingListing.project?.description),
+      constructionStage: nullToEmpty(editingListing.constructionStage || editingListing.project?.constructionStage),
       constructionPercent: nullToEmpty(editingListing.constructionPercent ?? editingListing.project?.constructionPercent),
       constructionUpdates: nullToEmpty(editingListing.constructionUpdates || editingListing.project?.constructionUpdates),
+      communityType: nullToEmpty(editingListing.communityType || editingListing.project?.communityType),
+      residentProfile: nullToEmpty(editingListing.residentProfile || editingListing.project?.residentProfile),
       videoReviews: Array.isArray(editingListing.videoReviews)
         ? editingListing.videoReviews.map((v, i) => ({ ...v, _key: `rev-${i}` }))
         : (Array.isArray(editingListing.project?.videoReviews) ? editingListing.project.videoReviews.map((v, i) => ({ ...v, _key: `rev-${i}` })) : []),
@@ -1086,7 +1108,9 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
       totalUnits: form.projectTotalUnits,
       homesPerFloor: form.projectHomesPerFloor,
       openSpacePercent: form.projectOpenSpacePercent,
-      constructionStage: form.projectConstructionStage,
+      constructionStage: form.constructionStage || form.projectConstructionStage || null,
+      communityType: form.communityType || null,
+      residentProfile: form.residentProfile || null,
       expectedPossessionDate: form.projectExpectedPossessionDate || null,
       handoverTimeline: form.projectHandoverTimeline,
       reraNumber: form.projectReraNumber,
@@ -1136,8 +1160,11 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
       projectId: p.id,
       projectName: p.name,
       projectDescription: p.description ?? "",
+      constructionStage: p.constructionStage ?? "",
       constructionPercent: p.constructionPercent ?? "",
       constructionUpdates: p.constructionUpdates ?? "",
+      communityType: p.communityType ?? "",
+      residentProfile: p.residentProfile ?? "",
       videoReviews: (p.videoReviews || []).map((v, i) => ({ ...v, _key: `sel-${i}` })),
       projectLandAreaAcres: p.landAreaAcres ?? "",
       projectTotalTowers: p.totalTowers ?? "",
@@ -1374,16 +1401,36 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
                     <TextInput type="number" min="0" step="any" value={form.roadWidth} onChange={(e) => set("roadWidth", e.target.value)} placeholder="e.g. 30" />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Field label="Length (ft)" hint="Optional">
                     <TextInput type="number" min="0" step="any" value={form.plotLength} onChange={(e) => set("plotLength", e.target.value)} placeholder="e.g. 60" />
                   </Field>
                   <Field label="Width (ft)" hint="Optional">
                     <TextInput type="number" min="0" step="any" value={form.plotWidth} onChange={(e) => set("plotWidth", e.target.value)} placeholder="e.g. 30" />
                   </Field>
+                  <Field label="Plot Dimensions" hint="e.g. 60 × 40 ft or irregular sides">
+                    <TextInput value={form.plotDimensions} onChange={(e) => set("plotDimensions", e.target.value)} placeholder="e.g. 60 × 40 ft" />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Field label="Frontage (ft)" hint="Width facing the main road">
+                    <TextInput type="number" min="0" step="any" value={form.plotFrontage} onChange={(e) => set("plotFrontage", e.target.value)} placeholder="e.g. 40" />
+                  </Field>
+                  <Field label="Number of Open Sides">
+                    <Select value={form.plotOpenSides} onChange={(e) => set("plotOpenSides", e.target.value)}>
+                      <option value="">— Select —</option>
+                      {PLOT_OPEN_SIDES_OPTIONS.map((n) => <option key={n} value={n}>{n} {n === "1" ? "Open Side" : "Open Sides"}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Plot Orientation">
+                    <Select value={form.plotOrientation} onChange={(e) => set("plotOrientation", e.target.value)}>
+                      <option value="">— Select —</option>
+                      {PLOT_ORIENTATION_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </Select>
+                  </Field>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field label="Land Use">
+                  <Field label="Land-Use Type">
                     <CustomizableSelect
                       value={form.landUse}
                       onChange={(val) => set("landUse", val)}
@@ -1401,6 +1448,38 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
                       placeholder="— Select —"
                       addLabel="+ Add Custom Approval..."
                       inputPlaceholder="e.g. BDA Approved / Gram Panchayat"
+                    />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Field label="Soil Type (Optional)">
+                    <CustomizableSelect
+                      value={form.soilType}
+                      onChange={(val) => set("soilType", val)}
+                      options={SOIL_TYPE_OPTIONS}
+                      placeholder="— Optional —"
+                      addLabel="+ Add Custom Soil Type..."
+                      inputPlaceholder="e.g. Laterite Red Soil"
+                    />
+                  </Field>
+                  <Field label="Water Connection">
+                    <CustomizableSelect
+                      value={form.waterConnection}
+                      onChange={(val) => set("waterConnection", val)}
+                      options={WATER_CONNECTION_OPTIONS}
+                      placeholder="— Select —"
+                      addLabel="+ Add Custom Water Option..."
+                      inputPlaceholder="e.g. Overhead Tank + Pipeline"
+                    />
+                  </Field>
+                  <Field label="Electricity Connection">
+                    <CustomizableSelect
+                      value={form.electricityConnection}
+                      onChange={(val) => set("electricityConnection", val)}
+                      options={ELECTRICITY_CONNECTION_OPTIONS}
+                      placeholder="— Select —"
+                      addLabel="+ Add Custom Power Option..."
+                      inputPlaceholder="e.g. HT Line Nearby"
                     />
                   </Field>
                 </div>
@@ -2009,6 +2088,7 @@ Luxury apartment with premium specifications.
               {form.nearbyLandmarks.map((l) => (
                 <div key={l._key} className="grid grid-cols-[1fr_1.4fr_0.8fr_0.8fr_auto] gap-2 items-center">
                   <Select value={l.category} onChange={(e) => updateLandmark(l._key, "category", e.target.value)}>
+                    {l.category && !LANDMARK_CATEGORIES.includes(l.category) && <option value={l.category}>{l.category}</option>}
                     {LANDMARK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </Select>
                   <TextInput value={l.name} onChange={(e) => updateLandmark(l._key, "name", e.target.value)} placeholder="Name (e.g. DAV Public School)" />
@@ -2130,6 +2210,39 @@ Luxury apartment with premium specifications.
               )}
             </Field>
 
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Field label="Current Construction Stage">
+                <Select
+                  value={form.constructionStage || form.projectConstructionStage || ""}
+                  onChange={(e) => {
+                    set("constructionStage", e.target.value);
+                    set("projectConstructionStage", e.target.value);
+                  }}
+                >
+                  <option value="">— Select Stage —</option>
+                  {(form.constructionStage || form.projectConstructionStage) &&
+                    !CONSTRUCTION_STAGE_OPTIONS.includes(form.constructionStage || form.projectConstructionStage) && (
+                      <option value={form.constructionStage || form.projectConstructionStage}>
+                        {form.constructionStage || form.projectConstructionStage}
+                      </option>
+                    )}
+                  {CONSTRUCTION_STAGE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                </Select>
+              </Field>
+              <Field label="Community Type" hint="Target positioning & segment">
+                <Select value={form.communityType} onChange={(e) => set("communityType", e.target.value)}>
+                  <option value="">— Select —</option>
+                  {COMMUNITY_TYPE_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </Select>
+              </Field>
+              <Field label="Resident Profile" hint="Primary resident demographic">
+                <Select value={form.residentProfile} onChange={(e) => set("residentProfile", e.target.value)}>
+                  <option value="">— Select —</option>
+                  {RESIDENT_PROFILE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </Select>
+              </Field>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Overall Construction Progress (%)" hint="0 to 100% progress bar on listing page">
                 <TextInput type="number" min="0" max="100" value={form.constructionPercent} onChange={(e) => set("constructionPercent", e.target.value)} placeholder="e.g. 78" />
@@ -2191,12 +2304,6 @@ Luxury apartment with premium specifications.
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field label="Construction Stage">
-                    <Select value={form.projectConstructionStage} onChange={(e) => set("projectConstructionStage", e.target.value)}>
-                      <option value="">— N/A —</option>
-                      {CONSTRUCTION_STAGE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </Select>
-                  </Field>
                   <Field label="Expected Possession (Month & Year)">
                     <TextInput
                       type="month"

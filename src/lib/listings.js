@@ -17,19 +17,43 @@ const PLACEHOLDER_IMAGE = "https://images.unsplash.com/photo-1560518883-ce09059e
 export const PRICE_ON_REQUEST_LABEL = "Call for Details";
 
 // ── Section 2C: nearby-landmark categories ─────────────────────────────────
-// The 8 specific categories admins pick from when adding a nearby landmark...
-export const LANDMARK_CATEGORIES = ["School", "Hospital", "Market", "Railway Station", "Airport", "Metro/Bus Stop", "Business Hub", "Other"];
-// ...grouped into the 5 broader "map layers" the property page filters by.
-export const LANDMARK_LAYERS = ["Schools", "Hospitals", "Transit", "Daily Needs", "Employment Hubs"];
+export const LANDMARK_CATEGORIES = [
+  "Airport",
+  "Railway Station",
+  "Bus Stand",
+  "National Highway",
+  "Major Business District",
+  "IT Park",
+  "Hospital",
+  "School",
+  "College",
+  "Market",
+  "Shopping Mall",
+  "Metro Station",
+  "Temple / Place of Worship",
+  "Park",
+  "Other",
+];
+// ...grouped into the broader "map layers" the property page filters by.
+export const LANDMARK_LAYERS = ["Transit", "Schools & Colleges", "Hospitals", "Employment Hubs", "Shopping & Daily Needs", "Parks & Worship"];
 export const LANDMARK_LAYER_GROUPS = {
-  "School": "Schools",
-  "Hospital": "Hospitals",
-  "Railway Station": "Transit",
   "Airport": "Transit",
+  "Railway Station": "Transit",
+  "Bus Stand": "Transit",
+  "National Highway": "Transit",
+  "Metro Station": "Transit",
   "Metro/Bus Stop": "Transit",
-  "Market": "Daily Needs",
-  "Other": "Daily Needs",
+  "School": "Schools & Colleges",
+  "College": "Schools & Colleges",
+  "Hospital": "Hospitals",
+  "Major Business District": "Employment Hubs",
+  "IT Park": "Employment Hubs",
   "Business Hub": "Employment Hubs",
+  "Market": "Shopping & Daily Needs",
+  "Shopping Mall": "Shopping & Daily Needs",
+  "Other": "Shopping & Daily Needs",
+  "Temple / Place of Worship": "Parks & Worship",
+  "Park": "Parks & Worship",
 };
 
 // ── Section 4: Amenities grouped into 6 categories for the property detail
@@ -164,10 +188,17 @@ export function normalizeListing(row) {
     // ── Plot / land details (only filled for plots & land) ──
     plotLength: row.plot_length_ft != null ? Number(row.plot_length_ft) : null,
     plotWidth: row.plot_width_ft != null ? Number(row.plot_width_ft) : null,
+    plotDimensions: row.plot_dimensions || (row.plot_length_ft && row.plot_width_ft ? `${row.plot_length_ft} × ${row.plot_width_ft} ft` : null),
+    plotFrontage: row.plot_frontage_ft != null ? Number(row.plot_frontage_ft) : null,
     roadWidth: row.road_width_ft != null ? Number(row.road_width_ft) : null,
+    plotOpenSides: row.plot_open_sides != null ? Number(row.plot_open_sides) : null,
     cornerPlot: !!row.corner_plot,
     boundaryWall: !!row.boundary_wall,
     landUse: row.land_use || null,
+    plotOrientation: row.plot_orientation || null,
+    soilType: row.soil_type || null,
+    waterConnection: row.water_connection || null,
+    electricityConnection: row.electricity_connection || null,
     plotApproval: row.plot_approval || null,
     openForJda: !!row.open_for_jda || (row.tags || []).some((t) => /jda|joint development/i.test(t)),
     jdaTerms: row.jda_terms || null,
@@ -253,8 +284,11 @@ export function normalizeListing(row) {
     } : null,
     projectId: row.project_id || null,
     projectDescription: row.project_description || row.project?.description || null,
+    constructionStage: row.construction_stage || row.project?.construction_stage || null,
     constructionPercent: row.construction_percent != null ? Number(row.construction_percent) : (row.project?.construction_percent != null ? Number(row.project.construction_percent) : null),
     constructionUpdates: row.construction_updates || row.project?.construction_updates || null,
+    communityType: row.community_type || row.project?.community_type || null,
+    residentProfile: row.resident_profile || row.project?.resident_profile || null,
     videoReviews: Array.isArray(row.video_reviews) ? row.video_reviews : (Array.isArray(row.project?.video_reviews) ? row.project.video_reviews : []),
     project: row.project ? {
       id: row.project.id,
@@ -267,9 +301,11 @@ export function normalizeListing(row) {
       unitsPerAcre: row.project.units_per_acre != null ? Number(row.project.units_per_acre) : null,
       homesPerFloor: row.project.homes_per_floor != null ? Number(row.project.homes_per_floor) : null,
       openSpacePercent: row.project.open_space_percent != null ? Number(row.project.open_space_percent) : null,
-      constructionStage: row.project.construction_stage || null,
+      constructionStage: row.project.construction_stage || row.construction_stage || null,
       constructionPercent: row.project.construction_percent != null ? Number(row.project.construction_percent) : (row.construction_percent != null ? Number(row.construction_percent) : null),
       constructionUpdates: row.project.construction_updates || row.construction_updates || null,
+      communityType: row.project.community_type || row.community_type || null,
+      residentProfile: row.project.resident_profile || row.resident_profile || null,
       constructionStageVerifiedAt: row.project.construction_stage_verified_at || null,
       expectedPossessionDate: row.project.expected_possession_date || null,
       handoverTimeline: row.project.handover_timeline || null,
@@ -430,10 +466,17 @@ function deriveFloorText(floorNumber, totalFloors) {
 export const PLOT_COLUMNS_BASE = [
   "plot_length_ft",
   "plot_width_ft",
+  "plot_dimensions",
+  "plot_frontage_ft",
   "road_width_ft",
+  "plot_open_sides",
   "corner_plot",
   "boundary_wall",
   "land_use",
+  "plot_orientation",
+  "soil_type",
+  "water_connection",
+  "electricity_connection",
   "plot_approval",
   "open_for_jda",
   "jda_terms",
@@ -441,7 +484,7 @@ export const PLOT_COLUMNS_BASE = [
   "zoning_conversion_done",
 ];
 
-// Plot columns (migration 029) + unit-size / handover / trend columns (migration 032).
+// Plot columns (migration 029/040) + unit-size / handover / trend columns (migration 032).
 export const PLOT_COLUMNS = [...PLOT_COLUMNS_BASE, ...NEW_LISTING_COLUMNS];
 
 function positiveOrNull(v) {
@@ -453,10 +496,17 @@ function plotColumns(f) {
   const cols = {
     plot_length_ft: positiveOrNull(f.plotLength),
     plot_width_ft: positiveOrNull(f.plotWidth),
+    plot_dimensions: f.plotDimensions || (f.plotLength && f.plotWidth ? `${f.plotLength} × ${f.plotWidth} ft` : null),
+    plot_frontage_ft: positiveOrNull(f.plotFrontage),
     road_width_ft: positiveOrNull(f.roadWidth),
+    plot_open_sides: f.plotOpenSides ? parseInt(f.plotOpenSides, 10) || null : null,
     corner_plot: !!f.cornerPlot,
     boundary_wall: !!f.boundaryWall,
     land_use: f.landUse || null,
+    plot_orientation: f.plotOrientation || null,
+    soil_type: f.soilType || null,
+    water_connection: f.waterConnection || null,
+    electricity_connection: f.electricityConnection || null,
     plot_approval: f.plotApproval || null,
     open_for_jda: !!f.openForJda,
     jda_terms: f.openForJda ? (f.jdaTerms || null) : null,
@@ -467,7 +517,7 @@ function plotColumns(f) {
   return isLandType(f.type) || anySet ? cols : {};
 }
 
-// If the database hasn't had migration_029 applied yet, PostgREST rejects the
+// If the database hasn't had migration_029/040 applied yet, PostgREST rejects the
 // plot columns. Rather than failing the whole listing, retry without them and
 // keep the plot facts in the description so nothing the owner typed is lost.
 const NEW_OPTIONAL_COLUMNS = [
@@ -479,8 +529,11 @@ const NEW_OPTIONAL_COLUMNS = [
   "zoning_conversion_done",
   "project_description",
   "developer_positioning",
+  "construction_stage",
   "construction_percent",
   "construction_updates",
+  "community_type",
+  "resident_profile",
   "video_reviews",
 ];
 
@@ -667,8 +720,11 @@ export function denormalizeListing(input) {
     developer_positioning: f.developerPositioning || null,
     project_id: f.projectId || null,
     project_description: f.projectDescription || null,
+    construction_stage: f.constructionStage || f.projectConstructionStage || null,
     construction_percent: f.constructionPercent !== "" && f.constructionPercent != null ? Number(f.constructionPercent) : null,
     construction_updates: f.constructionUpdates || null,
+    community_type: f.communityType || null,
+    resident_profile: f.residentProfile || null,
     video_reviews: Array.isArray(f.videoReviews) ? f.videoReviews.filter((v) => v && (v.url || v.title)) : [],
 
     // ── Section 2H: Seller / Agent Information ──
