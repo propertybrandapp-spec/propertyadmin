@@ -917,15 +917,59 @@ export async function fetchMyListings(userId) {
   return { data: (data || []).map(normalizeListing), error: null };
 }
 
+function sanitizeLaunchConstraints(payload, property) {
+  const next = { ...payload };
+  const extraTags = [];
+  if (next.possession && !["Ready to Move", "Under Construction"].includes(next.possession)) {
+    extraTags.push(next.possession);
+    next.possession = /ready/i.test(next.possession) ? "Ready to Move" : "Under Construction";
+  }
+  if (next.listing_type && !["Sale", "Rent", "Lease", "Resale", "New Launch", "Under Construction"].includes(next.listing_type)) {
+    extraTags.push(next.listing_type);
+    next.listing_type = /pre.?launch/i.test(next.listing_type) ? "New Launch" : "Sale";
+  }
+  if (extraTags.length) {
+    next.tags = Array.from(new Set([...(Array.isArray(next.tags) ? next.tags : []), ...extraTags]));
+  }
+  if (property?.status && !["Ready to Move", "Under Construction"].includes(property.status) && !next.badge) {
+    next.badge = property.status;
+  }
+  return next;
+}
+
+function isLaunchCheckError(error) {
+  const msg = `${error?.message || ""} ${error?.details || ""}`.toLowerCase();
+  return msg.includes("listings_possession_check") || msg.includes("listings_listing_type_check") || (msg.includes("check constraint") && (msg.includes("possession") || msg.includes("listing_type")));
+}
+
+async function saveListingWithFallback(runMutation, payload, property) {
+  let attempt = { ...payload };
+  let res = await safeQuery(runMutation(attempt));
+  if (res.error && isLaunchCheckError(res.error)) {
+    attempt = sanitizeLaunchConstraints(attempt, property);
+    res = await safeQuery(runMutation(attempt));
+  }
+  if (res.error && isMissingPlotColumnError(res.error)) {
+    attempt = withoutPlotColumns(attempt, property);
+    res = await safeQuery(runMutation(attempt));
+    if (res.error && isLaunchCheckError(res.error)) {
+      attempt = sanitizeLaunchConstraints(attempt, property);
+      res = await safeQuery(runMutation(attempt));
+    }
+  }
+  return res;
+}
+
 export async function createListing(property) {
   const { data: sessionData } = await safeQuery(supabase.auth.getSession());
   const payload = denormalizeListing(property);
   if (sessionData?.session) payload.posted_by_user_id = sessionData.session.user.id;
 
-  let { data, error } = await safeQuery(supabase.from("listings").insert(payload).select(LISTING_SELECT).single());
-  if (error && isMissingPlotColumnError(error)) {
-    ({ data, error } = await safeQuery(supabase.from("listings").insert(withoutPlotColumns(payload, property)).select(LISTING_SELECT).single()));
-  }
+  const { data, error } = await saveListingWithFallback(
+    (p) => supabase.from("listings").insert(p).select(LISTING_SELECT).single(),
+    payload,
+    property
+  );
   if (error) return { data: null, error };
   // The poster's private contact and identity details (see migration 032 & 036).
   let contactSaved = true;
@@ -965,10 +1009,11 @@ export async function fetchListingContacts(ids) {
 
 export async function updateListing(id, property) {
   const payload = denormalizeListing(property);
-  let { data, error } = await safeQuery(supabase.from("listings").update(payload).eq("id", id).select(LISTING_SELECT).single());
-  if (error && isMissingPlotColumnError(error)) {
-    ({ data, error } = await safeQuery(supabase.from("listings").update(withoutPlotColumns(payload, property)).eq("id", id).select(LISTING_SELECT).single()));
-  }
+  const { data, error } = await saveListingWithFallback(
+    (p) => supabase.from("listings").update(p).eq("id", id).select(LISTING_SELECT).single(),
+    payload,
+    property
+  );
   if (error) return { data: null, error };
   return { data: normalizeListing(data), error: null };
 }

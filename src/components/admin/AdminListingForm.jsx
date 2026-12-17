@@ -22,14 +22,14 @@ import { fetchAdminInvestmentOpportunities } from "../../lib/siteContent";
 const DEFAULT_PROPERTY_TYPES = ["Apartment", "Villa", "Independent House", "Duplex", "Senior Living", "Senior Housing", "Plot", "Commercial", "Office Space", "Shop / Showroom", "Warehouse / Industrial Shed", "Farmhouse", "Penthouse", "Studio Apartment", "Agricultural Land", "Office", "Retail", "Industrial", "Co-living", "Student Accommodation"];
 const DEFAULT_BHK_OPTIONS = ["1 RK", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5 BHK", "5+ BHK"];
 const DEFAULT_IDEAL_FOR_OPTIONS = ["Families", "Working Professionals", "Bachelors", "Students", "Retirees", "Senior Citizens", "Doctors / Clinics", "Commercial Setup", "Investors / High ROI", "Startups", "Corporate Lease", "Couples"];
-const DEFAULT_TAGS_LIST = ["Luxury", "Affordable", "Gated Community", "Senior Living", "Senior-Friendly", "Office", "Retail", "Industrial", "Co-living", "Student Accommodation", "New Launch", "Ready to Move", "RERA Approved", "Corner Plot", "Investment Opportunity"];
+const DEFAULT_TAGS_LIST = ["Luxury", "Affordable", "Gated Community", "Senior Living", "Senior-Friendly", "Office", "Retail", "Industrial", "Co-living", "Student Accommodation", "Pre-Launch", "New Launch", "Ready to Move", "RERA Approved", "Corner Plot", "Investment Opportunity"];
 const DEFAULT_AMENITIES = ["Lift", "Parking", "Visitor Parking", "Power Backup", "Security", "24x7 Security", "CCTV", "Intercom", "Swimming Pool", "Gym", "Garden", "Club House", "Multipurpose Hall", "Indoor Games", "Kids Play Area", "Jogging Track", "Amphitheatre", "Yoga / Meditation Area", "Senior Citizen Sitout", "Cafeteria", "WiFi", "Housekeeping", "Fire Safety", "Rain Water Harvesting", "Sewage Treatment Plant", "Solar Water Heating", "EV Charging Point", "Water Softener Plant", "Vaastu Compliant", "Pet Friendly", "Gated Community"];
 const FACING_OPTIONS = ["North", "South", "East", "West", "North-East", "North-West", "South-East", "South-West"];
-const DEFAULT_POSSESSION_OPTIONS = ["Ready to Move", "Under Construction", "New Launch"];
+const DEFAULT_POSSESSION_OPTIONS = ["Ready to Move", "Under Construction", "New Launch", "Pre-Launch"];
 const POSTED_BY_OPTIONS = ["Owner", "Builder", "Channel Partner", "Agent", "Property Manager"];
 const MODERATION_OPTIONS = ["Live", "Pending", "Flagged", "Rejected"];
 // ── New in Section 2A: Property Identity & Basic Details ──
-const LISTING_TYPE_OPTIONS = ["Sale", "Rent", "Lease", "Resale", "New Launch", "Under Construction"];
+const LISTING_TYPE_OPTIONS = ["Sale", "Rent", "Lease", "Resale", "Pre-Launch", "New Launch", "Under Construction"];
 const VASTU_OPTIONS = ["Vastu Compliant", "Not Vastu Compliant", "Not Specified"];
 const FURNISHING_OPTIONS = ["Unfurnished", "Semi-furnished", "Fully furnished"];
 const CONDITION_OPTIONS = ["New", "Renovated", "Well maintained", "Needs renovation"];
@@ -43,7 +43,7 @@ const BANK_PRESETS = ["SBI", "HDFC", "ICICI", "Axis Bank", "Bank of Baroda", "Pu
 const ADDRESS_VISIBILITY_OPTIONS = ["Exact Address", "Approximate Location", "Locality Only"];
 const NEIGHBOURHOOD_PROFILE_OPTIONS = ["Residential", "Commercial", "Mixed-Use", "Emerging Growth Corridor"];
 // ── New in Section 2D: Project & Developer Information ──
-const CONSTRUCTION_STAGE_OPTIONS = ["Excavation", "Foundation", "Structure", "Brickwork", "Finishing", "Ready to move"];
+const CONSTRUCTION_STAGE_OPTIONS = ["Pre-Launch", "Excavation", "Foundation", "Structure", "Brickwork", "Finishing", "Ready to move"];
 const COMMUNITY_TYPE_OPTIONS = ["Premium", "Mid-segment", "Affordable", "Luxury"];
 const RESIDENT_PROFILE_OPTIONS = ["Families", "Professionals", "Senior citizens", "Mixed community"];
 const DOCUMENT_TYPE_OPTIONS = ["Brochure", "Floor Plan", "Master Plan", "Tower Location Map", "Specification Sheet", "Other"];
@@ -1386,7 +1386,7 @@ export default function AdminListingForm({ onNavigate, onLogout, adminProfile, e
                   <p className="text-xs mt-0.5" style={{ color: "#6B7280" }}>Plots are searched by size, road access and approvals — fill in what you know.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field label="Plot Area" required hint="Pick the unit you know — we store it in sq ft.">
+                  <Field label="Plot Area" hint="Optional — pick the unit you know if available (stored in sq ft).">
                     <div className="flex gap-2">
                       <TextInput type="number" min="0" step="any" value={form.plotAreaValue} onChange={(e) => set("plotAreaValue", e.target.value)} placeholder="e.g. 1800" />
                       <Select value={form.plotAreaUnit} onChange={(e) => set("plotAreaUnit", e.target.value)}>
@@ -2610,23 +2610,29 @@ Luxury apartment with premium specifications.
             Uploaded directly to Cloudflare R2. The first photo is the cover image shown on cards — use "Make Cover" to change it.
           </p>
 
-          {/* Count + mandatory-category checklist — a clear warning, not a hard block (some units genuinely lack a category, e.g. no balcony). */}
+          {/* Count + mandatory-category checklist — purely advisory, never blocks saving. */}
           {(() => {
-            const missing = missingMandatoryCategories();
+            const isLaunchOrUc = /pre.?launch|new launch|under construction/i.test(`${form.status || ""} ${form.listingType || ""}`);
+            const effectiveCategories = isLand ? LAND_MANDATORY_CATEGORIES : (isLaunchOrUc ? ["Exterior"] : mandatoryCategories);
+            const missing = effectiveCategories.filter((c) => !form.imageDetails.some((d) => d.roomLabel === c));
             const count = form.images.length;
             if (count >= minPhotos && missing.length === 0) {
               return (
                 <div className="px-3.5 py-2.5 rounded-xl text-xs font-semibold" style={{ background: "#F0FDF4", color: "#16A34A" }}>
-                  ✓ {count} photo{count === 1 ? "" : "s"}, all mandatory categories covered.
+                  ✓ {count} photo{count === 1 ? "" : "s"}, all recommended categories covered.
                 </div>
               );
             }
             return (
-              <div className="px-3.5 py-2.5 rounded-xl text-xs" style={{ background: "#FFFBEB", color: "#92400E" }}>
+              <div className="px-3.5 py-2.5 rounded-xl text-xs" style={{ background: "#EFF6FF", color: "#1E3A8A", border: "1px solid #BFDBFE" }}>
                 <p className="font-semibold">
-                  {count} of {minPhotos}–{MAX_RECOMMENDED_PHOTOS} recommended photos{count < minPhotos ? ` (${minPhotos - count} more recommended)` : ""}.
+                  {count} photo{count === 1 ? "" : "s"} uploaded{count < minPhotos && !isLaunchOrUc ? ` (${minPhotos}–${MAX_RECOMMENDED_PHOTOS} recommended when available, optional)` : ""}.
                 </p>
-                {missing.length > 0 && <p className="mt-0.5">Missing room labels for: {missing.join(", ")}. Set a Room Label on at least one photo per category below.</p>}
+                {missing.length > 0 && (
+                  <p className="mt-0.5 text-[11px] opacity-90">
+                    Optional tip: tag room labels ({missing.join(", ")}) below when available — never blocks saving.
+                  </p>
+                )}
               </div>
             );
           })()}

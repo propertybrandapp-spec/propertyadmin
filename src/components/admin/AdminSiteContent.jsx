@@ -15,6 +15,9 @@ import {
 import {
   FIELD_TYPES, fetchAdminListingFieldOptions, createListingFieldOption, updateListingFieldOption, deleteListingFieldOption,
 } from "../../lib/listingOptions";
+import {
+  NEWS_TAG_COLORS, fetchAdminMarketNews, createMarketNews, updateMarketNews, deleteMarketNews,
+} from "../../lib/marketNews";
 import { uploadToR2, validateImageFile } from "../../lib/r2Upload";
 import { fetchAdminListings } from "../../lib/listings";
 
@@ -22,6 +25,7 @@ const TABS = [
   { id: "hero", label: "Hero Content" },
   { id: "hero-cards", label: "Hero Cards" },
   { id: "banners", label: "Ad Banners" },
+  { id: "news", label: "Live Market News" },
   { id: "grihapravesh", label: "Grihapravesh Services" },
   { id: "settings", label: "Contact & Social" },
   { id: "listing-options", label: "Listing Options" },
@@ -1878,6 +1882,166 @@ function GrihapraveshPanel() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Live Market News
+// ═══════════════════════════════════════════════════════════════════════════
+
+const EMPTY_NEWS = {
+  tag: "Market",
+  tagColor: "bg-blue-100 text-[#1565C0]",
+  headline: "",
+  summary: "",
+  source: "PropertyBrands Research",
+  time: "Today",
+  sourceUrl: "",
+  active: true,
+  order: 0,
+};
+
+function MarketNewsForm({ initial, onCancel, onSaved }) {
+  const [form, setForm] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!form.headline.trim()) return;
+    setSaving(true);
+    setError("");
+    const fn = form.dbId ? updateMarketNews(form.dbId, form) : createMarketNews(form);
+    const { data, error: saveErr } = await fn;
+    setSaving(false);
+    if (saveErr) {
+      setError(saveErr.message || "Could not save news item. Ensure migration_041 has been run in Supabase.");
+      return;
+    }
+    onSaved(data);
+  }
+
+  return (
+    <Card>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Field label="Category Tag">
+            <TextInput value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} placeholder="e.g. Policy, Infrastructure, RERA" required />
+          </Field>
+          <Field label="Tag Badge Color">
+            <select
+              value={form.tagColor}
+              onChange={(e) => setForm({ ...form, tagColor: e.target.value })}
+              className="w-full text-sm px-3 py-2.5 rounded-lg focus:outline-none"
+              style={inputStyle}
+            >
+              {NEWS_TAG_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Display Order">
+            <TextInput type="number" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} />
+          </Field>
+        </div>
+
+        <Field label="Headline">
+          <TextInput value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} placeholder="e.g. Metro Phase 2 approved — 18 localities set for rapid growth" required />
+        </Field>
+
+        <Field label="Full Story / Summary" hint="Shown when visitors click the news headline on the website.">
+          <TextArea rows={4} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} placeholder="Write the full market update details or key points..." />
+        </Field>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Field label="Source">
+            <TextInput value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="e.g. Economic Times" />
+          </Field>
+          <Field label="Time / Date Label">
+            <TextInput value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} placeholder="e.g. Today, 2 hours ago, Dec 2026" />
+          </Field>
+          <Field label="Source URL (optional)">
+            <TextInput value={form.sourceUrl} onChange={(e) => setForm({ ...form, sourceUrl: e.target.value })} placeholder="https://..." />
+          </Field>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-bold cursor-pointer" style={{ color: "#1F2937" }}>
+          <input type="checkbox" checked={form.active !== false} onChange={(e) => setForm({ ...form, active: e.target.checked })} className="rounded" />
+          <span>Active on Website</span>
+        </label>
+
+        <SaveBar onCancel={onCancel} saving={saving} error={error} />
+      </form>
+    </Card>
+  );
+}
+
+function MarketNewsPanel() {
+  const [items, setItems] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  function load() {
+    fetchAdminMarketNews().then(({ data }) => setItems(data));
+  }
+  useEffect(() => { load(); }, []);
+
+  async function toggleActive(item) {
+    await updateMarketNews(item.dbId, { ...item, active: !item.active });
+    load();
+  }
+
+  async function handleDelete(id) {
+    await deleteMarketNews(id);
+    setConfirmId(null);
+    load();
+  }
+
+  if (editing) {
+    return <MarketNewsForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-base font-bold" style={{ color: "#1F2937" }}>Live Market News Feed</h2>
+          <p className="text-xs" style={{ color: "#6B7280" }}>Manage real estate policy updates, RERA notices, and infrastructure headlines shown alongside Blogs.</p>
+        </div>
+        <button
+          onClick={() => setEditing(EMPTY_NEWS)}
+          className="text-xs font-bold px-3 py-2 rounded-xl text-white transition-opacity hover:opacity-90 cursor-pointer"
+          style={{ background: "#1565C0" }}
+        >
+          + Add News Item
+        </button>
+      </div>
+
+      {items === null && <p className="text-xs" style={{ color: "#6B7280" }}>Loading market news…</p>}
+      {items && items.length === 0 && <EmptyState label="No custom market news added yet (the site shows curated defaults until you add items here)." />}
+
+      {items && items.map((n) => (
+        <Card key={n.id}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${n.tagColor || "bg-blue-100 text-[#1565C0]"}`}>{n.tag}</span>
+                <ActivePill active={n.active} />
+                <span className="text-xs" style={{ color: "#6B7280" }}>{n.time} · {n.source}</span>
+              </div>
+              <h3 className="text-sm font-bold" style={{ color: "#1F2937" }}>{n.headline}</h3>
+              {n.summary && <p className="text-xs mt-1 line-clamp-2" style={{ color: "#6B7280" }}>{n.summary}</p>}
+            </div>
+            <RowActions
+              active={n.active}
+              onEdit={() => setEditing(n)}
+              onToggle={() => toggleActive(n)}
+              onDelete={() => handleDelete(n.dbId)}
+              confirming={confirmId === n.id}
+              setConfirming={(v) => setConfirmId(v ? n.id : null)}
+            />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Main Export
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1912,6 +2076,7 @@ export default function AdminSiteContent({ onNavigate, onLogout, adminProfile })
       {activeTab === "hero" && <HeroContentPanel />}
       {activeTab === "hero-cards" && <HeroCardsPanel />}
       {activeTab === "banners" && <BannersPanel />}
+      {activeTab === "news" && <MarketNewsPanel />}
       {activeTab === "grihapravesh" && <GrihapraveshPanel />}
       {activeTab === "settings" && <SettingsPanel />}
       {activeTab === "listing-options" && <ListingOptionsPanel />}

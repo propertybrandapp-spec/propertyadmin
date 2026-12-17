@@ -95,10 +95,8 @@ export function resolvePlotArea(form) {
   );
 }
 
-// What a land listing is missing, as a human sentence (or "" when fine).
-export function landValidationMessage(form) {
-  if (!isLandType(form.type)) return "";
-  if (!resolvePlotArea(form)) return "Please enter the plot area (or its length and width) — buyers search land by size.";
+// Plots can be listed even before exact measurements are known, so plot area is optional.
+export function landValidationMessage() {
   return "";
 }
 
