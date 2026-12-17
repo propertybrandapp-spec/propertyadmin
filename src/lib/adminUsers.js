@@ -62,3 +62,26 @@ export async function removeAdminUser(id) {
   const { error } = await safeQuery(supabase.from("admin_profiles").delete().eq("id", id));
   return { error };
 }
+
+export async function fetchClientProfiles() {
+  const { data, error } = await safeQuery(
+    supabase.from("client_profiles").select("*").order("created_at", { ascending: false })
+  );
+  if (error) return { data: [], error };
+  return {
+    data: (data || []).map((row) => ({
+      id: row.id,
+      name: row.full_name || "Website Visitor",
+      email: row.email || "",
+      phone: row.phone || "",
+      city: row.city || "",
+      clientType: row.client_type || "Buyer",
+      avatarUrl: row.avatar_url || null,
+      provider: row.signin_provider || (row.avatar_url ? "google" : "email"),
+      signinSource: row.signin_source || "Website",
+      createdAt: row.created_at,
+      lastSeenAt: row.last_seen_at || row.updated_at || row.created_at,
+    })),
+    error: null,
+  };
+}

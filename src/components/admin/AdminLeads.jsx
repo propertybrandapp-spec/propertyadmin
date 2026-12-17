@@ -27,8 +27,12 @@ function ChannelBadge({ lead }) {
   const isBuildMove = lead.source === "build-move" || (lead.interest && lead.interest.includes("[BUILD & MOVE"));
   const isManagement = lead.source === "property-management" || (lead.interest && lead.interest.includes("[PROPERTY MANAGEMENT"));
   const isPartner = lead.source === "channel-partner" || (lead.interest && lead.interest.includes("[CHANNEL PARTNER"));
+  const isGoogleSignIn = lead.source === "google-signin" || (lead.interest && (lead.interest.includes("[GOOGLE SIGN-IN") || lead.interest.includes("[VISITOR SIGN-IN")));
   const isListing = lead.listingId || lead.source === "property-detail";
 
+  if (isGoogleSignIn) {
+    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">🔐 Google Sign-In</span>;
+  }
   if (isBrochure) {
     return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-800 border border-violet-200">📄 Brochure Request</span>;
   }
@@ -67,6 +71,7 @@ function LeadDrawer({ lead, onClose, onStageChange, onDelete, onNavigate }) {
   const isBuildMove = lead.source === "build-move" || (lead.interest && lead.interest.includes("[BUILD & MOVE"));
   const isManagement = lead.source === "property-management" || (lead.interest && lead.interest.includes("[PROPERTY MANAGEMENT"));
   const isPartner = lead.source === "channel-partner" || (lead.interest && lead.interest.includes("[CHANNEL PARTNER"));
+  const isGoogleSignIn = lead.source === "google-signin" || (lead.interest && (lead.interest.includes("[GOOGLE SIGN-IN") || lead.interest.includes("[VISITOR SIGN-IN")));
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" style={{ background: "rgba(31,41,55,0.5)" }} onClick={onClose}>
@@ -86,6 +91,18 @@ function LeadDrawer({ lead, onClose, onStageChange, onDelete, onNavigate }) {
           </div>
           <StageBadge stage={lead.stage} />
         </div>
+
+        {/* ── Specialized Google / Visitor Sign-In Card ── */}
+        {isGoogleSignIn && (
+          <div className="mb-6 p-4 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-2.5 text-xs text-sky-950">
+            <div className="flex items-center gap-2 font-bold text-sky-900 border-b border-sky-200 pb-1.5">
+              <span>🔐</span> Visitor Signed In via Website
+            </div>
+            <p className="leading-relaxed whitespace-pre-wrap font-sans text-gray-800">
+              {lead.interest?.replace(/^\[(GOOGLE SIGN-IN|VISITOR SIGN-IN)\]\s*/, "") || "Signed in on website."}
+            </p>
+          </div>
+        )}
 
         {/* ── Specialized Brochure Request Card ── */}
         {isBrochure && (
@@ -202,7 +219,7 @@ function LeadDrawer({ lead, onClose, onStageChange, onDelete, onNavigate }) {
         <div className="space-y-3 text-sm mb-6 border-y border-gray-100 py-4">
           <div className="flex justify-between"><span className="text-gray-500">Phone</span><span className="font-semibold text-gray-900">{lead.phone}</span></div>
           {lead.email && <div className="flex justify-between"><span className="text-gray-500">Email</span><span className="font-semibold text-gray-900">{lead.email}</span></div>}
-          {!isRentReady && !isConsultation && !isMembership && !isBuildMove && !isManagement && !isPartner && lead.interest && (
+          {!isRentReady && !isConsultation && !isMembership && !isBuildMove && !isManagement && !isPartner && !isGoogleSignIn && lead.interest && (
             <div className="flex flex-col gap-1">
               <span className="text-gray-500 text-xs">Inquiry Message:</span>
               <p className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-800 leading-relaxed">{lead.interest}</p>
@@ -296,11 +313,13 @@ export default function AdminLeads({ onNavigate, onLogout, adminProfile }) {
     if (channelFilter === "BuildMove" && l.source !== "build-move" && !l.interest?.includes("[BUILD & MOVE")) return false;
     if (channelFilter === "Management" && l.source !== "property-management" && !l.interest?.includes("[PROPERTY MANAGEMENT")) return false;
     if (channelFilter === "Partner" && l.source !== "channel-partner" && !l.interest?.includes("[CHANNEL PARTNER")) return false;
+    if (channelFilter === "GoogleSignIn" && l.source !== "google-signin" && !l.interest?.includes("[GOOGLE SIGN-IN") && !l.interest?.includes("[VISITOR SIGN-IN")) return false;
     if (channelFilter === "Property" && l.source !== "property-detail" && !l.listingId) return false;
     if (
       search &&
       !l.name.toLowerCase().includes(search.toLowerCase()) &&
       !l.phone.includes(search) &&
+      !(l.email || "").toLowerCase().includes(search.toLowerCase()) &&
       !(l.interest || "").toLowerCase().includes(search.toLowerCase())
     ) return false;
     return true;
@@ -318,6 +337,7 @@ export default function AdminLeads({ onNavigate, onLogout, adminProfile }) {
     BuildMove: leads.filter((l) => l.source === "build-move" || l.interest?.includes("[BUILD & MOVE")).length,
     Management: leads.filter((l) => l.source === "property-management" || l.interest?.includes("[PROPERTY MANAGEMENT")).length,
     Partner: leads.filter((l) => l.source === "channel-partner" || l.interest?.includes("[CHANNEL PARTNER")).length,
+    GoogleSignIn: leads.filter((l) => l.source === "google-signin" || l.interest?.includes("[GOOGLE SIGN-IN") || l.interest?.includes("[VISITOR SIGN-IN")).length,
     Property: leads.filter((l) => l.source === "property-detail" || l.listingId).length,
   };
 
@@ -371,6 +391,7 @@ export default function AdminLeads({ onNavigate, onLogout, adminProfile }) {
               { id: "BuildMove", label: "🏗️ Build & Move" },
               { id: "Management", label: "🏢 Management" },
               { id: "Partner", label: "🤝 Partners" },
+              { id: "GoogleSignIn", label: "🔐 Google Sign-Ins" },
               { id: "Property", label: "🏠 Property Leads" },
             ].map((c) => (
               <button

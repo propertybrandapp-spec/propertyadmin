@@ -22,6 +22,7 @@ export function normalizeLead(row, adminsById, listingsById = {}) {
   else if (row.interest?.includes("[BUILD & MOVE")) detectedSource = "build-move";
   else if (row.interest?.includes("[CONSULTATION")) detectedSource = "book-expert";
   else if (row.interest?.includes("[BROCHURE REQUEST]")) detectedSource = "brochure-request";
+  else if (row.interest?.includes("[GOOGLE SIGN-IN]") || row.interest?.includes("[VISITOR SIGN-IN]")) detectedSource = "google-signin";
 
   return {
     id: row.id,

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import AdminLayout from "./AdminLayout";
-import { fetchAdminUsers, updateAdminRole, removeAdminUser } from "../../lib/adminUsers";
+import { fetchAdminUsers, updateAdminRole, removeAdminUser, fetchClientProfiles } from "../../lib/adminUsers";
 
 const ROLE_STYLES = {
   super_admin: { bg: "#FEF3C7", color: "#F59E0B", label: "Super Admin" },
@@ -15,7 +15,9 @@ function RoleBadge({ role }) {
 
 // ── Main Export ───────────────────────────────────────────────────────────────
 export default function AdminUsers({ onNavigate, onLogout, adminProfile }) {
+  const [tab, setTab] = useState("clients"); // "clients" | "admins"
   const [users, setUsers] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [busyIds, setBusyIds] = useState([]);
@@ -28,9 +30,11 @@ export default function AdminUsers({ onNavigate, onLogout, adminProfile }) {
 
   async function load() {
     setLoading(true);
-    const { data, error } = await fetchAdminUsers();
-    setUsers(data);
-    setErrorMsg(error ? (error.message || "Couldn't load admin users — check your Supabase connection (see SETUP.md).") : "");
+    const [adminsRes, clientsRes] = await Promise.all([fetchAdminUsers(), fetchClientProfiles()]);
+    setUsers(adminsRes.data);
+    setClients(clientsRes.data);
+    const err = adminsRes.error || clientsRes.error;
+    setErrorMsg(err ? (err.message || "Couldn't load users — check your Supabase connection.") : "");
     setLoading(false);
   }
 
@@ -58,12 +62,112 @@ export default function AdminUsers({ onNavigate, onLogout, adminProfile }) {
   }
 
   return (
-    <AdminLayout activePage="users" onNavigate={onNavigate} onLogout={onLogout} adminProfile={adminProfile} title="Admin Users" subtitle="Manage who has access to this console">
-      <div className="max-w-3xl space-y-5">
+    <AdminLayout activePage="users" onNavigate={onNavigate} onLogout={onLogout} adminProfile={adminProfile} title="Users & Visitors" subtitle="Track Google / Website Sign-Ins and manage admin access">
+      <div className="max-w-4xl space-y-5">
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("clients")}
+            className="text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+            style={{
+              background: tab === "clients" ? "#1565C0" : "#FFFFFF",
+              color: tab === "clients" ? "#FFFFFF" : "#4B5563",
+              border: `1px solid ${tab === "clients" ? "#1565C0" : "#E2E8F0"}`,
+            }}
+          >
+            🔐 Website Sign-Ins ({clients.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("admins")}
+            className="text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+            style={{
+              background: tab === "admins" ? "#1565C0" : "#FFFFFF",
+              color: tab === "admins" ? "#FFFFFF" : "#4B5563",
+              border: `1px solid ${tab === "admins" ? "#1565C0" : "#E2E8F0"}`,
+            }}
+          >
+            🛡️ Admin Team ({users.length})
+          </button>
+        </div>
 
         {errorMsg && (
           <div className="px-4 py-3 rounded-xl text-sm font-semibold" style={{ background: "#FEE2E2", color: "#DC2626" }}>{errorMsg}</div>
         )}
+
+        {tab === "clients" ? (
+          <div className="rounded-2xl overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #E2E8F0" }}>
+            <div className="px-6 py-4 flex items-center justify-between border-b" style={{ borderColor: "#F1F5F9" }}>
+              <div>
+                <h2 className="text-sm font-bold" style={{ color: "#1F2937" }}>Signed-In Website Visitors (Google &amp; Email)</h2>
+                <p className="text-xs mt-0.5" style={{ color: "#6B7280" }}>Visitors who signed in via Google or the 5-minute marketing popup also appear in Leads &amp; Notifications.</p>
+              </div>
+              <button
+                type="button"
+                onClick={load}
+                className="text-xs font-bold px-3 py-1.5 rounded-lg"
+                style={{ background: "#EFF6FF", color: "#1565C0" }}
+              >
+                Refresh
+              </button>
+            </div>
+            {loading ? (
+              <div className="flex items-center justify-center py-16 gap-3">
+                <span className="text-sm" style={{ color: "#6B7280" }}>Loading signed-in visitors...</span>
+              </div>
+            ) : clients.length === 0 ? (
+              <div className="py-16 text-center text-sm" style={{ color: "#6B7280" }}>
+                No website visitors have signed in yet.
+              </div>
+            ) : (
+              <div className="divide-y" style={{ borderColor: "#F1F5F9" }}>
+                {clients.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-4 px-6 py-4 flex-wrap">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {c.avatarUrl ? (
+                        <img src={c.avatarUrl} alt={c.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: "#1565C0", color: "#FFFFFF" }}>
+                          {(c.name || "V").charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-bold truncate" style={{ color: "#1F2937" }}>{c.name}</p>
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                            style={{
+                              background: c.provider === "google" ? "#EFF6FF" : "#F1F5F9",
+                              color: c.provider === "google" ? "#1565C0" : "#475569",
+                            }}
+                          >
+                            {c.provider === "google" ? "Google" : c.provider || "Email"}
+                          </span>
+                          {c.signinSource && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                              {c.signinSource}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs mt-0.5 truncate" style={{ color: "#6B7280" }}>
+                          {[c.email, c.phone, c.city].filter(Boolean).join(" · ") || "No contact info provided yet"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right text-xs shrink-0" style={{ color: "#6B7280" }}>
+                      <p>Joined {c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</p>
+                      {c.lastSeenAt && (
+                        <p className="text-[11px] opacity-80">Active {new Date(c.lastSeenAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <>
 
         {/* ── Add new admin — informational, since this must happen via Supabase directly ── */}
         <div className="rounded-2xl p-6" style={{ background: "#EFF6FF", border: "1px solid #1565C0" }}>
@@ -151,6 +255,8 @@ export default function AdminUsers({ onNavigate, onLogout, adminProfile }) {
           <p className="text-xs" style={{ color: "#6B7280" }}>
             Only Super Admins can change roles or remove access. Contact a Super Admin if you need changes made.
           </p>
+        )}
+        </>
         )}
       </div>
     </AdminLayout>
